@@ -1,0 +1,116 @@
+! ==========================================
+! ISP
+! ==========================================
+interface e0/0
+ ip address 20.6.82.1 255.255.255.252
+ no shutdown
+
+interface e0/1
+ ip address 20.6.82.5 255.255.255.252
+ no shutdown
+
+! ==========================================
+! Peer A
+! ==========================================
+interface e0/0
+ ip address 20.6.82.2 255.255.255.252
+ no shutdown
+
+interface e0/1
+ ip address 10.6.82.1 255.255.255.128
+ no shutdown
+
+ip route 0.0.0.0 0.0.0.0 20.6.82.1
+
+! ACL de tráfico interesante [cite: 4]
+ip access-list extended VPN-ACL
+ permit ip 10.6.82.0 0.0.0.127 10.6.82.128 0.0.0.127
+
+! IKEv2 [cite: 5]
+crypto ikev2 proposal PROP0682
+ encryption aes-cbc-256
+ integrity sha256
+ group 14
+
+crypto ikev2 policy POL0682
+ proposal PROP0682
+
+crypto ikev2 keyring KEY0682
+ peer R2
+  address 20.6.82.6
+  pre-shared-key CLAVE0682
+
+crypto ikev2 profile PROF0682
+ match identity remote address 20.6.82.6 255.255.255.255
+ authentication local pre-share
+ authentication remote pre-share
+ keyring local KEY0682
+
+! IPsec [cite: 6]
+crypto ipsec transform-set TS0682 esp-aes 256 esp-sha256-hmac
+ mode tunnel
+
+crypto map MAP0682 10 ipsec-isakmp
+ set peer 20.6.82.6
+ set transform-set TS0682
+ set ikev2-profile PROF0682
+ match address VPN-ACL
+
+interface e0/0
+ crypto map MAP0682
+
+! ==========================================
+! Peer B
+! ==========================================
+interface e0/0
+ ip address 20.6.82.6 255.255.255.252
+ no shutdown
+
+interface e0/1
+ ip address 10.6.82.129 255.255.255.128
+ no shutdown
+
+ip route 0.0.0.0 0.0.0.0 20.6.82.5
+
+! ACL invertida [cite: 7]
+ip access-list extended VPN-ACL
+ permit ip 10.6.82.128 0.0.0.127 10.6.82.0 0.0.0.127
+
+! IKEv2 [cite: 8]
+crypto ikev2 proposal PROP0682
+ encryption aes-cbc-256
+ integrity sha256
+ group 14
+
+crypto ikev2 policy POL0682
+ proposal PROP0682
+
+crypto ikev2 keyring KEY0682
+ peer R1
+  address 20.6.82.2
+  pre-shared-key CLAVE0682
+
+crypto ikev2 profile PROF0682
+ match identity remote address 20.6.82.2 255.255.255.255
+ authentication local pre-share
+ authentication remote pre-share
+ keyring local KEY0682
+
+! IPsec [cite: 9]
+crypto ipsec transform-set TS0682 esp-aes 256 esp-sha256-hmac
+ mode tunnel
+
+crypto map MAP0682 10 ipsec-isakmp
+ set peer 20.6.82.2
+ set transform-set TS0682
+ set ikev2-profile PROF0682
+ match address VPN-ACL
+
+interface e0/0
+ crypto map MAP0682
+
+! ==========================================
+! VPCS (PCs)
+! ==========================================
+! PC1: ip 10.6.82.10/25 10.6.82.1
+! PC2: ip 10.6.82.138/25 10.6.82.129
